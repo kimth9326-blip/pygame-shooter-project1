@@ -91,12 +91,12 @@ class Bullet(pygame.sprite.Sprite):
 class Enemy(pygame.sprite.Sprite):
     """화면 위에서 나타나 아래로 내려오는 적. 세 종류 중 하나가 무작위로 나온다."""
 
-    def __init__(self):
+    def __init__(self, speed_bonus=0):
         super().__init__()
         self.image = load_frame(*random.choice(ENEMY_FRAMES))
         x = random.randint(0, WIDTH - self.image.get_width())
         self.rect = self.image.get_rect(bottomleft=(x, 0))
-        self.speed = random.randint(ENEMY_SPEED_MIN, ENEMY_SPEED_MAX)
+        self.speed = random.randint(ENEMY_SPEED_MIN, ENEMY_SPEED_MAX) + speed_bonus
 
     def update(self):
         self.rect.y += self.speed
