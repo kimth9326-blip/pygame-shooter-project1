@@ -5,7 +5,8 @@ import pygame
 
 from settings import (
     WIDTH, HEIGHT, FPS, TITLE, HIGHSCORE_FILE,
-    ENEMY_SPAWN_MS, START_LIVES, SCORE_PER_ENEMY,
+    ENEMY_SPAWN_MS, ENEMY_SPAWN_MIN_MS, SPAWN_STEP_MS, LEVEL_STEP_SCORE,
+    START_LIVES, SCORE_PER_ENEMY,
     WHITE, YELLOW, RED, HUD_SHADE, GAME_OVER_SHADE,
 )
 from entities import Background, Player, Enemy
@@ -36,7 +37,6 @@ class Game:
         self.clock = pygame.time.Clock()
         self.font = pygame.font.Font(None, 32)
         self.big_font = pygame.font.Font(None, 72)
-        pygame.time.set_timer(SPAWN_ENEMY, ENEMY_SPAWN_MS)
         self.background = Background()
         self.hud_shade = pygame.Surface((WIDTH, 44), pygame.SRCALPHA)
         self.hud_shade.fill(HUD_SHADE)
@@ -49,16 +49,30 @@ class Game:
         self.reset()
 
     def reset(self):
-        """새 판을 시작하고 스프라이트·점수·생명을 초기화한다."""
+        """새 판을 시작하고 스프라이트·점수·생명·난이도를 초기화한다."""
         self.all_sprites = pygame.sprite.Group()
         self.bullets = pygame.sprite.Group()
         self.enemies = pygame.sprite.Group()
         self.player = Player()
         self.all_sprites.add(self.player)
         self.score = 0
+        self.level = 1
+        self.spawn_ms = ENEMY_SPAWN_MS
+        pygame.time.set_timer(SPAWN_ENEMY, self.spawn_ms)
         self.lives = START_LIVES
         self.game_over = False
         self.paused = False
+
+    def update_difficulty(self):
+        """점수에 따라 난이도 레벨과 적 생성 주기를 갱신한다."""
+        new_level = self.score // LEVEL_STEP_SCORE + 1
+        if new_level != self.level:
+            self.level = new_level
+            self.spawn_ms = max(
+                ENEMY_SPAWN_MIN_MS,
+                ENEMY_SPAWN_MS - (self.level - 1) * SPAWN_STEP_MS,
+            )
+            pygame.time.set_timer(SPAWN_ENEMY, self.spawn_ms)
 
     # ---------------- 입력 ----------------
     def handle_events(self):
@@ -67,8 +81,8 @@ class Game:
                 self.running = False
             elif self.on_title:
                 self.handle_title_event(event)
-            elif event.type == SPAWN_ENEMY and not self.game_over and not self.paused:
-                enemy = Enemy()
+            elif event.type == SPAWN_ENEMY and not self.game_over: and not self.paused
+                enemy = Enemy(speed_bonus=self.level - 1)
                 self.enemies.add(enemy)
                 self.all_sprites.add(enemy)
             elif event.type == pygame.KEYDOWN:
@@ -108,7 +122,9 @@ class Game:
         # 총알과 적이 충돌하면 둘 다 제거하고, 제거된 적 수만큼 점수를 올린다.
         hits = pygame.sprite.groupcollide(self.bullets, self.enemies, True, True)
         hit_enemy_count = sum(len(hit_enemies) for hit_enemies in hits.values())
-        self.score += hit_enemy_count * SCORE_PER_ENEMY
+        if hit_enemy_count > 0:
+            self.score += hit_enemy_count * SCORE_PER_ENEMY
+            self.update_difficulty()
 
         # 적이 플레이어와 충돌하면 해당 적을 제거하고 충돌한 적 수만큼 생명을 줄인다.
         player_hits = pygame.sprite.spritecollide(self.player, self.enemies, True)
@@ -147,6 +163,7 @@ class Game:
             self.screen.blit(self.dark_shade, (0, 0))
         self.screen.blit(self.hud_shade, (0, 0))
         self.draw_text(f"SCORE: {self.score}", self.font, WHITE, topleft=(10, 10))
+        self.draw_text(f"LV: {self.level}", self.font, YELLOW, midtop=(WIDTH // 2, 10))
         self.draw_text(f"LIVES: {self.lives}", self.font, WHITE, topright=(WIDTH - 10, 10))
         if self.game_over:
             self.draw_game_over()
